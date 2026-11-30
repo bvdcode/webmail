@@ -9,6 +9,7 @@ import Underline from "@tiptap/extension-underline";
 import Link from "@tiptap/extension-link";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextDirection } from "@/components/email/text-direction";
+import { handlePlainPasteKey, parsePlainEmailPaste } from "@/components/email/paste-plain-shortcut";
 import { TextStyle } from "@tiptap/extension-text-style";
 import Color from "@tiptap/extension-color";
 import { ResizableImage } from "@/components/email/resizable-image";
@@ -235,6 +236,8 @@ export function RichTextEditor({
     ],
     content,
     editorProps: {
+      handleKeyDown: handlePlainPasteKey,
+      clipboardTextParser: parsePlainEmailPaste,
       attributes: {
         class: "tiptap min-h-[100px] px-4 py-3 text-sm text-foreground",
       },

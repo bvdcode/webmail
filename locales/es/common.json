@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Enviar correo",
       "schedule_send": "Programar envío",
+      "paste_plain": "Pegar como texto sin formato",
       "template_picker": "Abrir selector de plantillas"
     }
   },

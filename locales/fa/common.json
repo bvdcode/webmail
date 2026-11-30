@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "ارسال ایمیل",
       "schedule_send": "زمان‌بندی ارسال",
+      "paste_plain": "چسباندن به صورت متن ساده",
       "template_picker": "انتخاب‌گر قالب"
     }
   },

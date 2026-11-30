@@ -35,6 +35,7 @@ import {
   Filter,
   Link as LinkIcon,
   MessagesSquare,
+  Code,
 } from "lucide-react";
 import { buildMailPath } from "@/lib/deep-links";
 import { useCopyLink } from "@/hooks/use-copy-link";
@@ -65,6 +66,7 @@ interface EmailContextMenuProps {
   onReplyAll?: () => void;
   onForward?: () => void;
   onForwardAsAttachment?: () => void;
+  onViewSource?: () => void;
   onMarkAsRead?: (read: boolean) => void;
   onToggleStar?: () => void;
   onTogglePinned?: () => void;
@@ -120,6 +122,7 @@ export function EmailContextMenu({
   onReplyAll,
   onForward,
   onForwardAsAttachment,
+  onViewSource,
   onMarkAsRead,
   onToggleStar,
   onTogglePinned,
@@ -389,6 +392,10 @@ export function EmailContextMenu({
             />
           </div>
         </ContextMenuSubMenu>
+      )}
+
+      {!showBatchActions && onViewSource && (
+        <ContextMenuItem icon={Code} label={tEmailViewer('view_source')} onClick={() => handleAction(onViewSource)} />
       )}
 
       {/* Create filter - prefilled from this message; single selection only */}

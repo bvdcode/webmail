@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Trimite e-mail",
       "schedule_send": "Programează trimiterea",
+      "paste_plain": "Lipește ca text simplu",
       "template_picker": "Deschide selectorul de șabloane"
     }
   },

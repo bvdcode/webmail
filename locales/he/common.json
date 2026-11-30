@@ -2187,6 +2187,7 @@
       "expand_collapse": "הרחב/כווץ את השרשור"
     },
     "composer": {
+      "paste_plain": "הדבקה כטקסט פשוט",
       "template_picker": "פתח את בוחר התבניות",
       "send": "שלח דוא״ל",
       "schedule_send": "תזמן שליחה"

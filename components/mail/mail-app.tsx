@@ -31,6 +31,9 @@ import { usePolicyStore } from "@/stores/policy-store";
 import type { UnifiedAccountClient } from "@/lib/unified-mailbox";
 import { KeyboardShortcutsModal } from "@/components/keyboard-shortcuts-modal";
 import { useEmailStore, buildUnifiedAccountClients, resolveEmailActionContext } from "@/stores/email-store";
+import { refreshMailView } from "@/lib/manual-mail-refresh";
+import { EmailSourceDialog } from "@/components/email/email-source-dialog";
+import { resolveOriginalEmailSource, type OriginalEmailSource } from "@/lib/original-email-source";
 import { toast } from "@/stores/toast-store";
 import { useAuthStore, redirectToLogin, saveRedirectAfterLogin } from '@/stores/auth-store';
 import { useSettingsStore } from "@/stores/settings-store";
@@ -622,6 +625,12 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
   });
 
   // Keyboard shortcuts handlers
+  const handleManualRefresh = useCallback(async () => {
+    if (client) {
+      await refreshMailView(client);
+    }
+  }, [client]);
+
   const keyboardHandlers = useMemo(() => ({
     onNextEmail: () => {
       if (activeEmails.length === 0) return;
@@ -767,15 +776,7 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
     onShowHelp: () => {
       setShowShortcutsModal(true);
     },
-    onRefresh: async () => {
-      if (client && selectedMailbox) {
-        if (selectedMailbox === SCHEDULED_MAILBOX_ID) {
-          await fetchScheduledEmails(client);
-        } else {
-          await fetchEmails(client, selectedMailbox);
-        }
-      }
-    },
+    onRefresh: handleManualRefresh,
     onSelectAll: () => {
       if (isScheduledView) return;
       selectAllEmails();
@@ -784,7 +785,7 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
       clearSelection();
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [activeEmails, selectedEmail, client, selectedMailbox, isMobile, isTablet, selectedEmailIds, mailboxes, isScheduledView]);
+  }), [activeEmails, selectedEmail, client, selectedMailbox, isMobile, isTablet, selectedEmailIds, mailboxes, isScheduledView, handleManualRefresh]);
 
   // Initialize keyboard shortcuts
   useKeyboardShortcuts({
@@ -794,29 +795,6 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
     selectionCount: selectedEmailIds.size,
     handlers: keyboardHandlers,
   });
-
-  // Shared mail refresh: re-fetch mailboxes (unread counts) + the active list
-  // via JMAP. Used by browser refresh gestures.
-  const handleManualRefresh = useCallback(async () => {
-    if (!client) {
-      return;
-    }
-    const state = useEmailStore.getState();
-    if (state.isScheduledView || state.selectedMailbox === SCHEDULED_MAILBOX_ID) {
-      await Promise.all([
-        state.fetchMailboxes(client),
-        state.fetchScheduledEmails(client),
-      ]);
-    } else {
-      await state.fetchMailboxes(client);
-      await state.refreshScheduledMetadata(client);
-      if (state.searchQuery || !isFilterEmpty(state.searchFilters)) {
-        await state.advancedSearch(client);
-      } else {
-        await state.fetchEmails(client, state.selectedMailbox);
-      }
-    }
-  }, [client]);
 
   // Intercept browser refresh gestures (F5, Ctrl/Cmd+R, pull-to-refresh)
   // and refresh mail data via JMAP instead of reloading the page.
@@ -2768,12 +2746,27 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
   };
 
   const handleRefreshMailboxes = async () => {
-    if (!client) return;
+    await handleManualRefresh();
+  };
+
+  const [originalSource, setOriginalSource] = useState<OriginalEmailSource | null>(null);
+  const closeOriginalSource = useCallback(() => setOriginalSource(null), []);
+  useEffect(() => {
+    closeOriginalSource();
+  }, [activeAccountId, viewingAccountId, selectedMailbox, closeOriginalSource]);
+
+  const openOriginalSource = (email: Email) => {
+    if (!client) {
+      return;
+    }
     try {
-      await fetchMailboxes(client);
-      if (selectedMailbox) await fetchEmails(client, selectedMailbox);
-    } catch {
-      // silent
+      const original = resolveOriginalEmailSource(email, client);
+      if (original) {
+        setOriginalSource(original);
+      }
+    } catch (error) {
+      debug.error('Failed to resolve original message account:', error);
+      toast.error(t('notifications.not_connected'));
     }
   };
 
@@ -3707,6 +3700,7 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
 
             <ErrorBoundary fallback={EmailListErrorFallback}>
               <EmailList
+                onViewSource={openOriginalSource}
                 emails={activeEmails}
                 selectedEmailId={selectedEmail?.id}
                 isLoading={activeIsLoading}
@@ -3993,6 +3987,7 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
                 onReply={handleConversationReply}
                 onReplyAll={handleConversationReplyAll}
                 onForward={handleConversationForward}
+                onViewSource={openOriginalSource}
                 onDownloadAttachment={handleDownloadAttachment}
                 onMarkAsRead={async (emailId, read) => {
                   if (client) {
@@ -4104,6 +4099,10 @@ export function MailApp({ linkSegments }: MailAppProps = {}) {
           isOpen={showShortcutsModal}
           onClose={() => setShowShortcutsModal(false)}
         />
+
+        {originalSource && (
+          <EmailSourceDialog original={originalSource} paneScoped={isPaneScoped} onClose={closeOriginalSource} />
+        )}
 
         {previewAttachment && (
           <FilePreviewModal

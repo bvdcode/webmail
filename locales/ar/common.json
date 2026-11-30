@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "إرسال الرسالة",
       "schedule_send": "جدولة الإرسال",
+      "paste_plain": "لصق كنص عادي",
       "template_picker": "فتح منتقي القوالب"
     }
   },

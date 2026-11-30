@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Invia email",
       "schedule_send": "Programma invio",
+      "paste_plain": "Incolla come testo semplice",
       "template_picker": "Apri selettore modelli"
     }
   },

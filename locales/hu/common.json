@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "E-mail küldése",
       "schedule_send": "Késleltetett küldés",
+      "paste_plain": "Beillesztés egyszerű szövegként",
       "template_picker": "Sablonválasztó megnyitása"
     }
   },

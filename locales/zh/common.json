@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "发送邮件",
       "schedule_send": "定时发送",
+      "paste_plain": "粘贴为纯文本",
       "template_picker": "打开模板选择器"
     }
   },

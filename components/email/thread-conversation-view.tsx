@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   ChevronDown,
   ChevronUp,
+  Code,
   Reply,
   ReplyAll,
   Forward,
@@ -47,6 +48,7 @@ interface ThreadConversationViewProps {
   onReply?: (email: Email) => void;
   onReplyAll?: (email: Email) => void;
   onForward?: (email: Email) => void;
+  onViewSource?: (email: Email) => void;
   onDownloadAttachment?: (blobId: string, name: string, type?: string) => void;
   onMarkAsRead?: (emailId: string, read: boolean) => void;
 }
@@ -82,6 +84,7 @@ export function ThreadConversationView({
   onReply,
   onReplyAll,
   onForward,
+  onViewSource,
   onDownloadAttachment,
   onMarkAsRead,
 }: ThreadConversationViewProps) {
@@ -196,6 +199,7 @@ export function ThreadConversationView({
                 onReply={onReply ? () => onReply(email) : undefined}
                 onReplyAll={onReplyAll ? () => onReplyAll(email) : undefined}
                 onForward={onForward ? () => onForward(email) : undefined}
+                onViewSource={onViewSource && email.blobId ? () => onViewSource(email) : undefined}
                 onDownloadAttachment={onDownloadAttachment}
                 onMarkAsRead={onMarkAsRead}
               />
@@ -219,6 +223,7 @@ interface EmailCardProps {
   onReply?: () => void;
   onReplyAll?: () => void;
   onForward?: () => void;
+  onViewSource?: () => void;
   onDownloadAttachment?: (blobId: string, name: string, type?: string) => void;
   onMarkAsRead?: (emailId: string, read: boolean) => void;
 }
@@ -234,6 +239,7 @@ function EmailCard({
   onReply,
   onReplyAll,
   onForward,
+  onViewSource,
   onDownloadAttachment,
   onMarkAsRead,
 }: EmailCardProps) {
@@ -675,7 +681,13 @@ function EmailCard({
           })()}
 
           {/* Action Buttons */}
-          <div className="px-4 pb-4 flex gap-2">
+          <div className="flex flex-wrap gap-2 px-4 pb-4">
+            {onViewSource && (
+              <Button variant="outline" size="sm" onClick={onViewSource}
+                aria-label={t('email_viewer.view_source')} title={t('email_viewer.view_source')}>
+                <Code className="h-4 w-4" />
+              </Button>
+            )}
             {onReply && (
               <Button
                 variant="outline"

@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "이메일 보내기",
       "schedule_send": "보내기 예약",
+      "paste_plain": "일반 텍스트로 붙여넣기",
       "template_picker": "템플릿 선택기 열기"
     }
   },

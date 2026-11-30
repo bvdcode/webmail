@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { debug } from "@/lib/debug";
 import { Email, Mailbox, StateChange, ScheduledEmail, SendEmailResult, isUnifiedMailboxId, isCrossViewId } from "@/lib/jmap/types";
 import type { UnifiedMailboxRole, CrossView } from "@/lib/jmap/types";
 import type { IJMAPClient } from "@/lib/jmap/client-interface";
@@ -245,7 +246,7 @@ interface EmailStore {
   // Push notification handlers
   setPushConnected: (connected: boolean) => void;
   handleStateChange: (change: StateChange, client: IJMAPClient) => Promise<void>;
-  refreshCurrentMailbox: (client: IJMAPClient) => Promise<void>;
+  refreshCurrentMailbox: (client: IJMAPClient, options?: { notifyNewMail?: boolean }) => Promise<void>;
   handleNewEmailNotification: (email: Email) => void;
   clearNewEmailNotification: () => void;
 
@@ -3347,8 +3348,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
     }
   },
 
-  refreshCurrentMailbox: async (client) => {
-    const { selectedMailbox } = get();
+  refreshCurrentMailbox: async (client, { notifyNewMail = true } = {}) => {
+    const { selectedMailbox, viewingAccountId } = get();
+    const activeAccountId = useAuthStore.getState().activeAccountId;
 
     // Only refresh if a mailbox is currently selected
     if (!selectedMailbox) return;
@@ -3364,7 +3366,8 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
       // Respect active search filters / query so that a push-triggered refresh
       // does not silently replace a filtered list with an unfiltered one.
-      const { searchQuery, searchFilters, searchMailboxId, isUnifiedView, unifiedRole, crossView } = get();
+      const { searchQuery, searchFilters, searchMailboxId, selectedKeyword, isUnifiedView, unifiedRole, crossView } = get();
+      const activeTabId = useMessageListTabsStore.getState().activeTabId;
       const hasFilters = !isFilterEmpty(searchFilters);
 
       // The unified ("All Mail") and cross-account views hold a VIRTUAL
@@ -3413,7 +3416,13 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
           const scopeAccountId = scopeMailbox?.isShared ? scopeMailbox.accountId : undefined;
           result = await effectiveClient.advancedSearchEmails(filter, scopeAccountId, emailsPerPage, 0);
         } else {
-          result = await effectiveClient.getEmails(jmapMailboxId, accountId, emailsPerPage, 0, undefined, true);
+          const categoryFilter = selectedKeyword ? null : useMessageListTabsStore.getState().getCategoryFilter(mailbox?.role);
+          result = await effectiveClient.getEmails(
+            selectedKeyword ? undefined : jmapMailboxId,
+            accountId, emailsPerPage, 0,
+            selectedKeyword ? `$label:${selectedKeyword}` : undefined,
+            true, categoryFilter ?? undefined,
+          );
         }
       }
 
@@ -3421,7 +3430,9 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       if (current.selectedMailbox !== selectedMailbox || current.searchFilters !== searchFilters
         || current.searchQuery !== searchQuery || current.searchMailboxId !== searchMailboxId
         || current.isUnifiedView !== isUnifiedView || current.crossView !== crossView
-        || current.unifiedRole !== unifiedRole) {
+        || current.unifiedRole !== unifiedRole || current.viewingAccountId !== viewingAccountId
+        || current.selectedKeyword !== selectedKeyword || useMessageListTabsStore.getState().activeTabId !== activeTabId
+        || useAuthStore.getState().activeAccountId !== activeAccountId) {
         return;
       }
       const currentEmails = current.emails;
@@ -3435,7 +3446,7 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
       // first NON-pinned entry (a just-arrived mail cannot be pinned yet).
       const newFirst = result.emails.find(e => !e.keywords?.['$pinned']) ?? result.emails[0];
       if (
-        newFirst &&
+        notifyNewMail && !selectedKeyword && newFirst &&
         mailbox?.role === 'inbox' &&
         !currentEmails.some(e => e.id === newFirst.id)
       ) {
@@ -3552,21 +3563,38 @@ export const useEmailStore = create<EmailStore>((set, get) => ({
 
         // Re-fetch cross-folder thread data for any currently expanded threads
         // so they show the complete conversation (not just current-folder emails).
-        const expandedNow = get().expandedThreadIds;
-        if (expandedNow.size > 0) {
-          const effectiveClient2 = resolveActionClient(client);
-          const accountId = effectiveClient2.getAccountId();
-          for (const tid of expandedNow) {
-            void effectiveClient2.getThreadEmails(tid, accountId).then((fullEmails) => {
-              if (fullEmails.length > 0) {
-                set((state) => {
-                  const c = new Map(state.threadEmailsCache);
-                  c.set(tid, fullEmails);
-                  return { threadEmailsCache: c };
-                });
-              }
-            });
+        for (const tid of get().expandedThreadIds) {
+          const thread = merged.filter(email => email.threadId === tid);
+          const ref = thread[0];
+          if (!ref || (isUnifiedView && (!ref.sourceClientAccountId || !ref.sourceAccountId))) {
+            continue;
           }
+          if (thread.some(email => email.sourceClientAccountId !== ref.sourceClientAccountId
+            || email.sourceAccountId !== ref.sourceAccountId)) {
+            continue;
+          }
+          void (async () => {
+            try {
+              const route = resolveEmailActionContext(ref, client);
+              const fullEmails = await route.client.getThreadEmails(tid, route.accountId);
+              const state = get();
+              if (!fullEmails.length || state.selectedMailbox !== selectedMailbox || state.viewingAccountId !== viewingAccountId
+                || useAuthStore.getState().activeAccountId !== activeAccountId || !state.expandedThreadIds.has(tid)) {
+                return;
+              }
+              const threadEmailsCache = new Map(state.threadEmailsCache);
+              threadEmailsCache.set(tid, fullEmails.map(email => ({
+                ...email,
+                sourceClientAccountId: ref.sourceClientAccountId,
+                sourceAccountId: ref.sourceAccountId,
+                accountId: ref.accountId,
+                accountLabel: ref.accountLabel,
+              })));
+              set({ threadEmailsCache });
+            } catch (error) {
+              debug.error('Failed to refresh open conversation:', error);
+            }
+          })();
         }
 
         // Fetch full thread counts in the background (non-blocking)

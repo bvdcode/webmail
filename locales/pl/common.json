@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Wyślij e-mail",
       "schedule_send": "Zaplanuj wysyłkę",
+      "paste_plain": "Wklej jako zwykły tekst",
       "template_picker": "Otwórz wybór szablonu"
     }
   },

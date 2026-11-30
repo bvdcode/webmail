@@ -311,6 +311,7 @@ export const KEYBOARD_SHORTCUTS = {
   composer: [
     { key: "Ctrl/Cmd + Enter", description: "shortcuts.composer.send" },
     { key: "Ctrl/Cmd + Shift + Enter", description: "shortcuts.composer.schedule_send" },
+    { key: "Ctrl/Cmd + Shift + V", description: "shortcuts.composer.paste_plain" },
     { key: "t", description: "shortcuts.composer.template_picker" },
   ],
 } as const;

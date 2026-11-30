@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Envia el correu",
       "schedule_send": "Programa l'enviament",
+      "paste_plain": "Enganxa com a text sense format",
       "template_picker": "Obre el selector de plantilles"
     }
   },

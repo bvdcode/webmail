@@ -2261,6 +2261,7 @@
     "composer": {
       "send": "Nosūtīt e-pastu",
       "schedule_send": "Ieplānot nosūtīšanu",
+      "paste_plain": "Ielīmēt kā vienkāršu tekstu",
       "template_picker": "Atvērt veidņu izvēli"
     }
   },
